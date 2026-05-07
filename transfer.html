@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Return Ticket | TicketToken</title>
+    <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<nav>
+    <a href="index.html" class="nav-brand">Ticket<span>Token</span></a>
+    <ul class="nav-links">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="wallet.html">Wallet</a></li>
+        <li><a href="balance.html">Balance</a></li>
+        <li><a href="buy.html">Buy</a></li>
+        <li><a href="transfer.html" class="active">Return</a></li>
+    </ul>
+</nav>
+
+<div class="page">
+    <div class="page-title">Return Ticket</div>
+    <div class="page-subtitle">Transfer your TKT token back to the vendor and receive a full ETH refund</div>
+
+    <!-- Step 1: Connect -->
+    <div class="card" id="connectCard">
+        <div class="card-title">Step 1 — Connect Wallet</div>
+        <div class="card-value" style="margin-bottom:1rem; color: var(--text-muted); font-size:0.85rem;">
+            MetaMask must be installed and set to the Sepolia testnet.
+        </div>
+        <button class="btn btn-primary" id="connectBtn" onclick="connectWallet()">
+            Connect MetaMask
+        </button>
+    </div>
+
+    <!-- Step 2: Connected info -->
+    <div class="card" id="connectedCard" style="display:none;">
+        <div class="card-title">Connected Wallet</div>
+        <div class="card-value accent" id="connectedAddress">—</div>
+    </div>
+
+    <!-- Step 3: Balance + return button -->
+    <div id="returnArea" style="display:none;">
+        <div class="card-row">
+            <div class="card">
+                <div class="card-title">Your TKT Balance</div>
+                <div class="card-value accent" id="tktBalance">Loading...</div>
+            </div>
+            <div class="card">
+                <div class="card-title">Refund Amount</div>
+                <div class="card-value accent" id="refundAmount">Loading...</div>
+            </div>
+        </div>
+
+        <button class="btn btn-outline" id="returnBtn" onclick="returnTicket()" style="margin-top:0.5rem;">
+            Return Ticket
+        </button>
+    </div>
+
+    <!-- Result -->
+    <div class="card" id="resultCard" style="display:none;">
+        <div class="card-title">Ticket Returned Successfully</div>
+        <div class="card-value" style="margin-bottom:0.6rem;">Transaction hash:</div>
+        <a id="txLink" href="#" target="_blank" class="tx-link">—</a>
+    </div>
+
+    <div class="status" id="statusBox"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+<script src="app.js"></script>
+<script>
+    let signer = null;
+    let contract = null;
+
+    function showStatus(msg, type) {
+        const box = document.getElementById("statusBox");
+        box.textContent = msg;
+        box.className = `status show ${type}`;
+    }
+
+    function clearStatus() {
+        document.getElementById("statusBox").className = "status";
+    }
+
+    async function connectWallet() {
+        const btn = document.getElementById("connectBtn");
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span>Connecting...';
+        clearStatus();
+
+        try {
+            signer = await getSigner();
+            const address = await signer.getAddress();
+
+            document.getElementById("connectedAddress").textContent = address;
+            document.getElementById("connectedCard").style.display = "block";
+            document.getElementById("returnArea").style.display = "block";
+            document.getElementById("connectBtn").style.display = "none";
+
+            await loadContractInfo(address);
+        } catch (err) {
+            showStatus(err.message || "Failed to connect.", "error");
+            btn.disabled = false;
+            btn.textContent = "Connect MetaMask";
+        }
+    }
+
+    async function loadContractInfo(address) {
+        if (CONTRACT_ADDRESS === "YOUR_CONTRACT_ADDRESS_HERE") {
+            document.getElementById("tktBalance").textContent = "Contract not deployed";
+            document.getElementById("refundAmount").textContent = "—";
+            showStatus("CONTRACT_ADDRESS is not set. Deploy the contract and update app.js.", "info");
+            return;
+        }
+
+        try {
+            contract = getContract(signer);
+
+            const raw = await contract.balanceOf(address);
+            const balance = ethers.formatUnits(raw, 18);
+            document.getElementById("tktBalance").textContent = balance + " TKT";
+
+            const priceWei = await contract.ticketPrice();
+            document.getElementById("refundAmount").textContent = ethers.formatEther(priceWei) + " ETH";
+
+            const returnBtn = document.getElementById("returnBtn");
+            if (parseFloat(balance) < 1) {
+                returnBtn.disabled = true;
+                showStatus("You do not hold any TKT tokens to return.", "info");
+            }
+        } catch (err) {
+            showStatus("Could not load contract data: " + err.message, "error");
+        }
+    }
+
+    async function returnTicket() {
+        if (!contract) {
+            showStatus("Please connect MetaMask first.", "error");
+            return;
+        }
+
+        const btn = document.getElementById("returnBtn");
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span>Processing...';
+        clearStatus();
+        document.getElementById("resultCard").style.display = "none";
+
+        try {
+            const tx = await contract.returnTicket();
+            showStatus("Transaction submitted. Waiting for confirmation...", "info");
+            await tx.wait();
+
+            const txHash = tx.hash;
+            const link = document.getElementById("txLink");
+            link.textContent = txHash;
+            link.href = `https://sepolia.etherscan.io/tx/${txHash}`;
+            document.getElementById("resultCard").style.display = "block";
+            clearStatus();
+
+            const address = await signer.getAddress();
+            const raw = await contract.balanceOf(address);
+            const newBalance = ethers.formatUnits(raw, 18);
+            document.getElementById("tktBalance").textContent = newBalance + " TKT";
+
+            if (parseFloat(newBalance) < 1) {
+                btn.disabled = true;
+            }
+
+        } catch (err) {
+            const msg = err?.reason || err?.message || "Transaction failed.";
+            showStatus("Error: " + msg, "error");
+            btn.disabled = false;
+            btn.textContent = "Return Ticket";
+        }
+    }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Check Balance | TicketToken</title>
+    <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<nav>
+    <a href="index.html" class="nav-brand">Ticket<span>Token</span></a>
+    <ul class="nav-links">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="wallet.html">Wallet</a></li>
+        <li><a href="balance.html" class="active">Balance</a></li>
+        <li><a href="buy.html">Buy</a></li>
+        <li><a href="transfer.html">Return</a></li>
+    </ul>
+</nav>
+
+<div class="page">
+    <div class="page-title">Check Balance</div>
+    <div class="page-subtitle">Look up the ETH and TKT token balance of any Sepolia address</div>
+
+    <div class="card">
+        <div class="input-group">
+            <label for="addressInput">Wallet Address</label>
+            <input
+                type="text"
+                id="addressInput"
+                placeholder="0x..."
+                spellcheck="false"
+                autocomplete="off"
+            />
+        </div>
+        <button class="btn btn-primary" id="checkBtn" onclick="checkBalance()">
+            Check Balance
+        </button>
+    </div>
+
+    <div id="resultArea" style="display:none;">
+        <div class="card-row">
+            <div class="card">
+                <div class="card-title">ETH Balance</div>
+                <div class="card-value accent" id="ethBalance">—</div>
+            </div>
+            <div class="card">
+                <div class="card-title">TKT Balance</div>
+                <div class="card-value accent" id="tktBalance">—</div>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-title">Address Queried</div>
+            <div class="card-value" id="queriedAddress">—</div>
+        </div>
+    </div>
+
+    <div class="status" id="statusBox"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+<script src="app.js"></script>
+<script>
+    const BALANCE_ABI = [
+        {
+            "inputs": [{ "internalType": "address", "name": "account", "type": "address" }],
+            "name": "balanceOf",
+            "outputs": [{ "internalType": "uint256", "name": "", "type": "uint256" }],
+            "stateMutability": "view",
+            "type": "function"
+        },
+        {
+            "inputs": [],
+            "name": "decimals",
+            "outputs": [{ "internalType": "uint8", "name": "", "type": "uint8" }],
+            "stateMutability": "view",
+            "type": "function"
+        }
+    ];
+
+    function showStatus(msg, type) {
+        const box = document.getElementById("statusBox");
+        box.textContent = msg;
+        box.className = `status show ${type}`;
+    }
+
+    function clearStatus() {
+        const box = document.getElementById("statusBox");
+        box.className = "status";
+    }
+
+    async function checkBalance() {
+        const raw = document.getElementById("addressInput").value.trim();
+        const btn = document.getElementById("checkBtn");
+
+        clearStatus();
+        document.getElementById("resultArea").style.display = "none";
+
+        if (!raw) {
+            showStatus("Please enter a wallet address.", "error");
+            return;
+        }
+
+        let address;
+        try {
+            address = ethers.getAddress(raw);
+        } catch {
+            showStatus("Invalid Ethereum address. Please check and try again.", "error");
+            return;
+        }
+
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span>Checking...';
+
+        try {
+            const provider = getProvider();
+
+            const ethBalanceWei = await provider.getBalance(address);
+            const ethFormatted = ethers.formatEther(ethBalanceWei);
+
+            let tktFormatted = "N/A";
+            if (CONTRACT_ADDRESS !== "YOUR_CONTRACT_ADDRESS_HERE") {
+                const tokenContract = new ethers.Contract(CONTRACT_ADDRESS, BALANCE_ABI, provider);
+                const decimals = await tokenContract.decimals();
+                const tktRaw = await tokenContract.balanceOf(address);
+                tktFormatted = ethers.formatUnits(tktRaw, decimals) + " TKT";
+            } else {
+                tktFormatted = "Contract not deployed yet";
+            }
+
+            document.getElementById("ethBalance").textContent = parseFloat(ethFormatted).toFixed(6) + " ETH";
+            document.getElementById("tktBalance").textContent = tktFormatted;
+            document.getElementById("queriedAddress").textContent = address;
+            document.getElementById("resultArea").style.display = "block";
+
+        } catch (err) {
+            showStatus("Error fetching balance: " + (err.message || err), "error");
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "Check Balance";
+        }
+    }
+
+    document.getElementById("addressInput").addEventListener("keydown", function (e) {
+        if (e.key === "Enter") checkBalance();
+    });
+</script>
+
+</body>
+</html>

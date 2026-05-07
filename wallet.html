@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Generate Wallet | TicketToken</title>
+    <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<nav>
+    <a href="index.html" class="nav-brand">Ticket<span>Token</span></a>
+    <ul class="nav-links">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="wallet.html" class="active">Wallet</a></li>
+        <li><a href="balance.html">Balance</a></li>
+        <li><a href="buy.html">Buy</a></li>
+        <li><a href="transfer.html">Return</a></li>
+    </ul>
+</nav>
+
+<div class="page">
+    <div class="page-title">Generate Wallet</div>
+    <div class="page-subtitle">Create a new Ethereum wallet for use on the Sepolia testnet</div>
+
+    <div class="warning-banner">
+        <strong>&#9888; Security Warning</strong>
+        Your private key and mnemonic phrase give full access to this wallet.
+        Never share them with anyone. Store them securely offline.
+        This tool runs entirely in your browser — no data is transmitted.
+    </div>
+
+    <button class="btn btn-primary" id="generateBtn" onclick="generateWallet()">
+        Generate New Wallet
+    </button>
+
+    <div id="walletOutput" style="display:none; margin-top: 2rem;">
+
+        <div class="card">
+            <div class="card-title">Wallet Address</div>
+            <div class="card-value accent" id="walletAddress">—</div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Private Key</div>
+            <div class="card-value" id="walletPrivateKey" style="color: var(--danger);">—</div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Mnemonic Phrase (12 words)</div>
+            <div class="card-value" id="walletMnemonic" style="color: var(--warning); line-height: 2;">—</div>
+        </div>
+
+        <div class="btn-group">
+            <button class="btn btn-outline" onclick="downloadWallet()">
+                Download Wallet JSON
+            </button>
+            <button class="btn btn-primary" onclick="generateWallet()">
+                Generate Another
+            </button>
+        </div>
+
+        <div class="status info show" style="margin-top:1.5rem;">
+            &#128274; This wallet has no funds. To use it on Sepolia, obtain test ETH from a Sepolia faucet.
+        </div>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+<script>
+    let currentWallet = null;
+
+    function generateWallet() {
+        const wallet = ethers.Wallet.createRandom();
+        currentWallet = {
+            address: wallet.address,
+            privateKey: wallet.privateKey,
+            mnemonic: wallet.mnemonic.phrase
+        };
+
+        document.getElementById("walletAddress").textContent = wallet.address;
+        document.getElementById("walletPrivateKey").textContent = wallet.privateKey;
+
+        const words = wallet.mnemonic.phrase.split(" ");
+        document.getElementById("walletMnemonic").innerHTML =
+            words.map((w, i) => `<span style="color:var(--text-muted);margin-right:4px;">${i + 1}.</span>${w}`).join("  ");
+
+        document.getElementById("walletOutput").style.display = "block";
+    }
+
+    function downloadWallet() {
+        if (!currentWallet) return;
+
+        const data = {
+            address: currentWallet.address,
+            privateKey: currentWallet.privateKey,
+            mnemonic: currentWallet.mnemonic,
+            network: "Ethereum Sepolia Testnet",
+            generated: new Date().toISOString(),
+            warning: "KEEP THIS FILE SECURE. Anyone with access to the private key or mnemonic controls this wallet."
+        };
+
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `wallet-${currentWallet.address.slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+    }
+</script>
+
+</body>
+</html>
